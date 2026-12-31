@@ -14,7 +14,11 @@ from sklearn.preprocessing import QuantileTransformer, StandardScaler
 from baseline import CorrectedMesh, day_range, dfw, take
 from dataset import BANDS, tables
 from fetch_features import CORE
-from model import FIXED, LEVELS, SETTINGS, add_environment, inputs, logit
+from model import FIXED, LEVELS, add_environment, inputs, logit
+
+
+# The first model did best with its smallest trees, so the search moves to smaller ones. That came from the training folds.
+SETTINGS = [dict(num_leaves=n, min_child_samples=m, n_estimators=e) for n, m, e in ((4, 100, 150), (4, 100, 300), (7, 100, 100), (7, 100, 150), (7, 400, 150), (15, 200, 100))]
 
 
 def order(p): return np.minimum.accumulate(p, 1)
