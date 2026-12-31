@@ -56,9 +56,14 @@ def gain(t, a, b):
     return {f"{s:g}in": day_range(t["day"], (b[:, j] - (t["size"] >= s)) ** 2 - (a[:, j] - (t["size"] >= s)) ** 2) for j, s in enumerate(BANDS)}
 
 
+def add_environment(t, path):
+    z = np.load(path); at = {e: i for i, e in enumerate(z["event_id"])}; v = np.stack([z["values"][at[e]] for e in t["event_id"]])
+    return {**t, **{f"env|{n}": v[:, i] for i, n in enumerate(z["names"])}}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--radar", required=True); p.add_argument("--probhail"); p.add_argument("--out", required=True)
+    p.add_argument("--radar", required=True); p.add_argument("--probhail"); p.add_argument("--environment", help="also try the weather-model inputs"); p.add_argument("--out", required=True)
     p.add_argument("--quick", action="store_true", help="one setting only, to check that everything runs"); a = p.parse_args()
     t = table(a.radar, CORE, LEVELS); year = np.array([int(d[:4]) for d in t["day"]])
     if (year > 2025).any(): raise SystemExit("2026 is the locked test set")
@@ -73,8 +78,15 @@ def main():
            "all_2025": compare(te, {"model": r, "corrected_mesh": q}, const), "most_used_inputs": model.used()}
     if a.probhail:
         ph, v3 = probhail(a.probhail, te); ok = np.isfinite(ph)
-        for name, k in (("probhail_v2_days", ok & ~v3), ("probhail_v3_days", ok & v3)):
-            if k.sum() > 50: res[name] = {"model": score_probhail(take(te, k), ph[k], r[k, 0]), "corrected_mesh": score_probhail(take(te, k), ph[k], q[k, 0])}
+        for name, w in (("probhail_v2_days", ok & ~v3), ("probhail_v3_days", ok & v3)):
+            if w.sum() > 50: res[name] = {"model": score_probhail(take(te, w), ph[w], r[w, 0]), "corrected_mesh": score_probhail(take(te, w), ph[w], q[w, 0])}
+    if a.environment:       # chosen by the training folds; the 2025 figures then say whether the choice held up
+        tr2, te2 = add_environment(tr, a.environment), add_environment(te, a.environment); m2 = Trees().fit(tr2, SETTINGS[:1] if a.quick else SETTINGS); r2 = m2.predict(te2)
+        res["with_environment"] = {"cv_best": min(c[1] for c in m2.cv), "cv_best_radar_only": min(c[1] for c in model.cv), "settings": m2.settings, "gain_over_radar_only": gain(te, r2, r), "gain_over_corrected_mesh": gain(te, r2, q),
+                                   "dfw_gain_over_corrected_mesh": gain(take(te, k), r2[k], q[k]) if k.sum() else None, "all_2025": compare(te, {"model": r2}, const), "most_used_inputs": m2.used()}
+        if a.probhail:
+            for name, w in (("probhail_v2_days", ok & ~v3), ("probhail_v3_days", ok & v3)):
+                if w.sum() > 50: res["with_environment"][name] = score_probhail(take(te, w), ph[w], r2[w, 0])
     json.dump(res, open(a.out, "w"), indent=1); print(json.dumps(res))
 
 
