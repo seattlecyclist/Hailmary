@@ -10,6 +10,15 @@ The test set is every hail report on the 174 storm days from January to August 2
 2. **Go or stop.** Done: stop under the first rule, then reopened by the owner for 1.5 in and 2 in, as said above.
 3. **Freeze.** Both the model and corrected MESH learn from 2020 to 2024, then both have their chances calibrated on 2025 in the same way. The model file's hash is committed before any 2026 radar is fetched.
 
+### The frozen model
+
+Frozen on December 31, 2026, before any 2026 radar was fetched.
+
+- SHA-256: `e0b4ba4a96084cdbcec6415dafbdb61404b23788d7e7fa85fe6537b020a18298`
+- Winner `blend_trees_smooth`, with 300 trees of 4 leaves and at least 100 reports per leaf
+- Trained on 22,577 reports from 279 storm days, 2020 to 2024. Calibrated on 4,873 reports from 51 days of 2025
+- Made with Python 3.15.3, lightgbm 4.7.0, scikit-learn 1.10.0, numpy 2.6.0 and joblib 1.6.0
+
 ## How it is judged
 
 All gains are differences in the mean squared error of the stated chance. Ranges are 95%, from resampling whole storm days. Headline numbers leave out April 25, 2026, which was studied while the plan was drawn up.
