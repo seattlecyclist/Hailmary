@@ -164,7 +164,7 @@ def main(argv=None):
     p.add_argument("--start", required=True); p.add_argument("--end", required=True)
     p.add_argument("--box", default="-130,20,-60,55", help="west,south,east,north")
     p.add_argument("--days", help="text file of storm days to keep, one YYYY-MM-DD per line")
-    p.add_argument("--before", type=int, default=60); p.add_argument("--after", type=int, default=30)
+    p.add_argument("--before", type=int, default=120); p.add_argument("--after", type=int, default=90)
     p.add_argument("--workers", type=int, default=6)
     a = p.parse_args(argv)
     if a.before < -PATCH_WINDOW[0] or a.after < PATCH_WINDOW[1]: p.error("the window must cover 30 minutes before to 10 after")

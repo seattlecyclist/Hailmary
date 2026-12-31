@@ -28,6 +28,17 @@ The first look compares 252 hail reports from four hand-picked Dallas-Fort Worth
 | Radar size within half an inch of the report, own square | 54% | 56% |
 | Correlation of reported size with the largest radar value within 1.3 miles | 0.36 | 0.37 |
 
+## Stage 1 download
+
+`configs/stage1_days.txt` lists the 100 busiest storm days through 2025. No 2026 day is in it.
+
+```sh
+python scripts/fetch_features.py --labels path/to/hail_labels_2020_2026.csv --days configs/stage1_days.txt \
+    --start 2020-10-14 --end 2026-01-01 --out out/stage1
+```
+
+It saves radar from 120 minutes before to 90 minutes after each report. In a sample of 266 reports from 20 training days, that held the storm's complete passage within about 2 km of the reported square, start to finish, for 99.6% of reports. A window of 60 minutes before to 30 after held it for only 88%.
+
 ## What `fetch_features.py` does
 
 - Saves one file per storm day and radar field. Running it again skips finished pieces and retries only failed downloads.

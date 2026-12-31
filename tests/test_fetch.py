@@ -63,7 +63,7 @@ def fake(monkeypatch, tmp_path):
 def test_one_bad_file_does_not_lose_the_run_and_resume_fetches_only_it(fake):
     state, run, out = fake; bad = "MESH_00.50|2099-05-01T20:00:00"; state["bad"].add(bad)
     assert run() == 1
-    assert len(list(out.glob("*.npz"))) == 2 and len(state["reads"]) == 20
+    assert len(list(out.glob("*.npz"))) == 2 and len(state["reads"]) == 44
     z = np.load(out / "2099-05-01_MESH_00.50.npz"); assert z["failed"].sum() == 1 and np.isnan(z["series"][0, z["failed"]]).all()
     state["bad"].clear(); state["reads"].clear()
     assert run() == 0 and state["reads"] == [bad]
