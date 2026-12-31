@@ -1,0 +1,6 @@
+numpy
+eccodes
+opencv-python-headless
+scikit-learn
+lightgbm
+pytest
