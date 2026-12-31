@@ -24,6 +24,16 @@ def pieces(folder, field):
 def seconds(ts): return np.array(ts, "datetime64[us]").astype("int64") / 1e6
 
 
+def join(tables): return {k: np.concatenate([t[k] for t in tables]) for k in tables[0]}
+
+
+def tables(folders, *a, **k):
+    """table() over several comma-separated folders. No storm day may appear twice."""
+    ts = [table(f, *a, **k) for f in folders.split(",")]; days = [d for t in ts for d in np.unique(t["day"])]
+    if len(days) != len(set(days)): raise ValueError("a storm day is in two folders")
+    return join(ts)
+
+
 def table(folder, fields=("MESH_00.50",), levels={"MESH_00.50": (12.7, 25.4, 38.1, 50.8)}):
     """dict of columns. MESH decides the passage, so it must be fetched. Reports whose MESH was never above zero stay in,
     with found = False and zeros: radar saw no hail there, and dropping them would flatter every method."""

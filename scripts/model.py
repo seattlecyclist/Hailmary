@@ -57,8 +57,9 @@ def gain(t, a, b):
 
 
 def add_environment(t, path):
-    z = np.load(path); at = {e: i for i, e in enumerate(z["event_id"])}; v = np.stack([z["values"][at[e]] for e in t["event_id"]])
-    return {**t, **{f"env|{n}": v[:, i] for i, n in enumerate(z["names"])}}
+    at = {}
+    for p in path.split(","): z = np.load(p); names = z["names"]; at.update(zip(z["event_id"], z["values"]))
+    v = np.stack([at[e] for e in t["event_id"]]); return {**t, **{f"env|{n}": v[:, i] for i, n in enumerate(names)}}
 
 
 def main():

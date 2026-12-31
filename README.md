@@ -1,6 +1,6 @@
 # Hailmary
 
-Open source estimates of hail size from free NOAA radar data, for storms that have already happened. The aim is to beat NOAA's own estimate (MESH) on storms the model has never seen. There is no model yet: this is stage 0, the setup.
+Open source estimates of hail size from free NOAA radar data, for storms that have already happened. The aim is to beat NOAA's own estimate (MESH) on storms the model has never seen. So far it does that for hail of 1.5 in and larger, but not at 1 in, so no model has been released. See [docs/results.md](docs/results.md).
 
 Results are **estimated hail exposure**, never confirmed damage. A missing hail report is not proof of no hail.
 
