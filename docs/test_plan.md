@@ -1,11 +1,13 @@
 # Plan for the 2026 test, written before it is run
 
+**Changed on December 31, 2026, before any 2026 radar was fetched.** The first version of this plan asked for a clear win over corrected MESH on 2025 at both 1 in and 2 in. The model won at 1.5 in and 2 in but not at 1 in, so that rule said stop ([results.md](results.md)). The project owner then chose to aim the test at 1.5 in and larger. **That focus was picked after seeing 2025**, so 2025 can no longer count as proof of it. Only 2026 can. The change affects which sizes are judged. It also stops ProbHail from being a pass mark, because ProbHail only rates 1 in hail. The model, its settings, the training days, the ranges and the 10 point limit are the same. Any write-up of the result must say this.
+
 The test set is every hail report on the 174 storm days from January to August 2026. It is scored once, by `scripts/final.py test`, which needs the hash of the frozen model and refuses to run a second time.
 
 ## Before the test opens
 
 1. **Choose** one of the five candidates in `scripts/choose.py`, using storm days from 2020 to 2024 only. Lowest log loss on held-out days wins.
-2. **Go or stop.** Train the winner on 2020 to 2024 and score it on 2025. Go only if its squared error is lower than corrected MESH's at both 1 in and 2 in, with the whole 95% range above zero. If not, stop: 2026 stays closed and the answer is to use corrected MESH.
+2. **Go or stop.** Done: stop under the first rule, then reopened by the owner for 1.5 in and 2 in, as said above.
 3. **Freeze.** Both the model and corrected MESH learn from 2020 to 2024, then both have their chances calibrated on 2025 in the same way. The model file's hash is committed before any 2026 radar is fetched.
 
 ## How it is judged
@@ -14,15 +16,16 @@ All gains are differences in the mean squared error of the stated chance. Ranges
 
 | Mark | Pass if |
 | --- | --- |
-| 1. Beats corrected MESH | Gain at 1 in and at 2 in, both with the whole range above zero |
-| 2. No worse in the Dallas-Fort Worth box | Gain of zero or more at 1 in and at 2 in. With about 31 reports of 2 in or more, 20 of them from one day, this is weak evidence either way, so its range is reported beside it |
-| 3. Honest chances | In every tenth of the scale with at least 50 reports, the stated chance is within 10 points of what happened, at all three sizes |
-| Also: beats published MESH | Gain over reading MESH as yes or no, in the report's square and within 2 km, at all three sizes, ranges above zero |
-| Also: beats ProbHail | At 1 in, gain over ProbHail even after ProbHail is recalibrated on other 2026 days, range above zero |
+| 1. Beats corrected MESH | Gain at 1.5 in and at 2 in, both with the whole range above zero |
+| 2. No worse in the Dallas-Fort Worth box | Gain of zero or more at 1.5 in and at 2 in. With about 31 reports of 2 in or more, 20 of them from one day, this is weak evidence either way, so its range is reported beside it |
+| 3. Honest chances | In every tenth of the scale with at least 50 reports, the stated chance is within 10 points of what happened, at 1.5 in and 2 in |
+| 4. Beats published MESH | Gain over reading MESH as yes or no, in the report's square and within 2 km, at 1.5 in and 2 in, ranges above zero |
 
-Marks 1 to 3 are the handoff's. The model must also beat all three comparisons, so a miss on either "also" line is reported as a miss.
+All four must pass. A miss on any one is reported as a miss.
 
-**Controls.** The same model trained on sizes shuffled within each day, and 800 reports moved to a different storm day. It must do much worse on both.
+**Reported but not judged:** every number at 1 in, and the comparison with ProbHail, which only gives a chance of 1 in hail.
+
+**Controls.** The same model trained on sizes shuffled within each day, and 800 reports moved to a different storm day, with that day's radar and weather. It must do much worse on both.
 
 **Also reported:** results by day, by region, for Dallas-Fort Worth alone, and with April 25 put back.
 

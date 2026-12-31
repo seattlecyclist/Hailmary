@@ -3,7 +3,7 @@
   python scripts/final.py go     --choice out/choose.json --radar <train folders and 2025> --environment <files> --probhail out/probhail --out out/go.json
   python scripts/final.py freeze --choice out/choose.json --radar ... --environment ... --model out/frozen.joblib --out out/freeze.json
   python scripts/final.py test   --model out/frozen.joblib --sha256 <from freeze> --radar out/test2026 --environment out/environment_2026.npz --probhail out/probhail2026 \\
-                                 --wrong-day out/wrong_day --wrong-environment out/environment_2026.npz --out out/test2026.json
+                                 --wrong-day out/wrong_day --wrong-environment out/environment_wrong_day.npz --out out/test2026.json
 
 test refuses to run without the frozen file's hash, or if its output already exists.
 """
@@ -20,6 +20,7 @@ from sklearn.preprocessing import QuantileTransformer, StandardScaler
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 ONLY = {"trees_radar": RADAR, "trees_all": ALL, "trees_mesh_environment": MESH_ENV, "smooth_all": ALL}
+AIM = ("1.5in", "2in")             # sizes the 2026 test is judged on; 1 in is reported, not judged
 REGIONS = (("south_central", lambda la, lo: (la < 37) & (lo >= -105) & (lo < -90)), ("north_central", lambda la, lo: (la >= 37) & (lo >= -105) & (lo < -90)), ("east", lambda la, lo: lo >= -90), ("west", lambda la, lo: lo < -105))
 
 
@@ -87,6 +88,13 @@ def report(t, p, q, const):
     return out
 
 
+def marks(h, sizes=AIM):
+    """The pass marks in docs/test_plan.md, for the sizes the test is aimed at. Every one must be true."""
+    g, d, c, m = h["gain_over_corrected_mesh"], h["dfw"]["gain_over_corrected_mesh"], h["calibration"], h["gain_over_published_mesh"]
+    return {"1_beats_corrected_mesh": all(g[s][1] > 0 for s in sizes), "2_no_worse_in_dfw": all(d[s][0] >= 0 for s in sizes),
+            "3_chances_within_10_points": all(c[s]["worst_gap"] <= .10 for s in sizes), "4_beats_published_mesh": all(r[s][1] > 0 for r in m.values() for s in sizes)}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("step", choices=("go", "freeze", "test"))
     for k in ("choice", "radar", "environment", "probhail", "model", "sha256", "wrong-day", "wrong-environment", "out"): p.add_argument("--" + k)
@@ -101,10 +109,7 @@ def main():
         if a.wrong_day:
             w = add_environment(tables(a.wrong_day, CORE, LEVELS), a.wrong_environment); at = {e: i for i, e in enumerate(t["event_id"])}; i = np.array([at[e] for e in w["event_id"]]); same = take(t, i)
             res["control_wrong_day"] = {"reports": len(i), "right_day": gain(same, p0[i], np.tile(z["rates"], (len(i), 1))), "wrong_day": gain({**same, "size": same["size"]}, z["model"].predict(w), np.tile(z["rates"], (len(i), 1)))}
-        g, d = res["headline"]["gain_over_corrected_mesh"], res["headline"]["dfw"]["gain_over_corrected_mesh"]; c = res["headline"]["calibration"]
-        res["pass_marks"] = {"1_beats_corrected_mesh_at_1in_and_2in": g["1in"][1] > 0 and g["2in"][1] > 0, "2_no_worse_in_dfw": d["1in"][0] >= 0 and d["2in"][0] >= 0, "3_chances_within_10_points": all(v["worst_gap"] <= .10 for v in c.values()),
-                             "also_beats_published_mesh": all(v[1] > 0 for r in res["headline"]["gain_over_published_mesh"].values() for v in r.values()),
-                             "also_beats_probhail": all(v["model"]["gain_ours_over_recalibrated_probhail"][1] > 0 for v in res["probhail"].values()) if a.probhail else None}
+        res["pass_marks"] = marks(res["headline"])
     else:
         c = json.load(open(a.choice)); t = load(a, lambda y: y <= 2025); new = np.array([d >= "2025" for d in t["day"]]); tr, te = take(t, ~new), take(t, new); rates = np.array([(tr["size"] >= b).mean() for b in BANDS])
         base, m = CorrectedMesh().fit(tr), Final().fit(tr, c["winner"], c["settings"]); q, r = base.predict(te), m.raw(te)
