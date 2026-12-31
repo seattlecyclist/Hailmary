@@ -34,3 +34,24 @@ The correction is a real but modest gain, about 6% to 10% less error than a cons
 Corrected MESH beats the older ProbHail. Against version 3 it is a tie. ProbHail rates whole storms, so the highest value of any storm within 2 km during the passage was used.
 
 **Check on the radar features.** For 210 Dallas-Fort Worth reports, the square's own peak MESH equalled NOAA's separate daily maximum for 94%, and never exceeded it.
+
+## Stage 2: go or stop
+
+**Stop.** [docs/test_plan.md](test_plan.md) asked for less error than corrected MESH at both 1 in and 2 in, with the whole 95% range above zero. The model did that at 1.5 in and 2 in, but not at 1 in. So nothing was frozen, and the 2026 test is still unopened.
+
+Trained on 22,577 reports from 279 storm days (2020 to 2024) and scored on the same 4,873 reports from 2025:
+
+| Size or larger | Error, corrected MESH | Error, model | Improvement (range) | Clear win? |
+| --- | --- | --- | --- | --- |
+| 1 in | 0.1110 | 0.1101 | 0.0009 (-0.0009 to 0.0029) | No |
+| 1.5 in | 0.2027 | 0.1967 | 0.0060 (0.0016 to 0.0106) | Yes |
+| 2 in | 0.0977 | 0.0921 | 0.0056 (0.0019 to 0.0103) | Yes |
+
+- **The model** is an even blend of small boosted trees and a logistic model, on radar plus weather-model inputs. It won among five candidates on held-out days from 2020 to 2024.
+- **Third look at 2025.** Two earlier versions had been scored on 2025 first: radar only (improvement 0.0002, 0.0028, 0.0040) and radar plus weather model (0.0003, 0.0050, 0.0053). That can flatter the last one slightly.
+- **Honest chances:** the worst gap in a group of 50 or more reports was 6 points at 1 in, 5 at 1.5 in and 2 at 2 in.
+- **ProbHail at 1 in:** a clear win over the versions before 3. Against version 3 the ranking lead is clear (0.784 against 0.745), but the error gain just misses: 0.0057 (-0.0001 to 0.0113).
+- **Regions:** clear wins at 1.5 in and 2 in in the south central and north central states. East of 90 W the model is no better than corrected MESH.
+- **Dallas-Fort Worth:** better at all three sizes, none proven, on 110 reports.
+- **More days** help less each time: average log loss 0.4232, 0.4204, 0.4191 and 0.4184 with 56, 112, 167 and 223 training days.
+- **Control:** the first version, trained on sizes shuffled within each day, did clearly worse than corrected MESH at every size.
