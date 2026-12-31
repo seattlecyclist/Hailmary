@@ -53,7 +53,7 @@ def fake(monkeypatch, tmp_path):
         state["reads"].append(key)
         if key in state["bad"]: raise OSError("synthetic failure")
         g = np.zeros((NY, NX), "float32"); r, c = cell(33.0, -97.0); g[r, c] = dt.datetime.fromisoformat(key.split("|")[1]).minute + 1
-        return g
+        return g, (0.0, 1.0)
     monkeypatch.setattr(ff, "keys", keys); monkeypatch.setattr(ff, "grid", grid); monkeypatch.setattr(ff, "CORE", ["MESH_00.50"])
     out = tmp_path / "out"
     def run(*more): return ff.main(["--labels", str(labels), "--out", str(out), "--start", "2099-01-01", "--end", "2100-01-01", "--workers", "2", *more])
@@ -80,3 +80,8 @@ def test_failed_listing_is_reported_and_others_still_run(fake, monkeypatch):
     _, run, out = fake; good = ff.keys
     monkeypatch.setattr(ff, "keys", lambda p, d: (_ for _ in ()).throw(OSError("synthetic")) if d.day == 1 else good(p, d))
     assert run() == 1 and [p.name for p in out.glob("*")] == ["2099-05-02_MESH_00.50.npz"]
+
+
+def test_24_bit_fields_unpack():
+    v = np.arange(NY * NX).reshape(NY, NX) % 2 ** 24; packed = np.stack([v & 255, v >> 8 & 255, v >> 16], -1).astype("uint8")
+    assert np.array_equal(ff.crop((packed, (0., 1.)), 3000, 4000), ff.crop((v, (0., 1.)), 3000, 4000))

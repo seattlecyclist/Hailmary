@@ -53,16 +53,30 @@ def clean(a):
 
 
 def grid(key):
-    import eccodes as ec
-    h = ec.codes_new_from_message(gzip.decompress(get(BUCKET + key)))
+    """The national grid as stored, plus (reference, scale) that turn it into real values. Only small patches are needed,
+    so the 24.5 million squares are left packed. OpenCV unpacks the image over twice as fast as eccodes, with equal values."""
+    import cv2, eccodes as ec
+    msg = gzip.decompress(get(BUCKET + key)); h = ec.codes_new_from_message(msg)
     try:
         ec.codes_set(h, "missingValue", -999.0)
-        a = ec.codes_get_values(h).reshape(ec.codes_get(h, "Nj"), ec.codes_get(h, "Ni"))
-        if a.shape != (NY, NX): raise ValueError(f"unexpected grid {a.shape}")
+        ref, two, ten = (ec.codes_get(h, k) for k in ("referenceValue", "binaryScaleFactor", "decimalScaleFactor")); at = msg.find(b"\x89PNG")
+        plain = ec.codes_get(h, "packingType") == "grid_png" and not ec.codes_get(h, "bitmapPresent") and at > 0
+        a = cv2.imdecode(np.frombuffer(msg, "u1")[at:], cv2.IMREAD_UNCHANGED) if plain else None
+        scale = (ref / 10 ** ten, 2.0 ** two / 10 ** ten)
+        if a is not None and a.ndim == 3 and a.shape[2] != 3: a = None
+        if a is None: a, scale = ec.codes_get_values(h).reshape(ec.codes_get(h, "Nj"), ec.codes_get(h, "Ni")), (0.0, 1.0)
+        if a.shape[:2] != (NY, NX): raise ValueError(f"unexpected grid {a.shape}")
         lat = ec.codes_get(h, "latitudeOfFirstGridPointInDegrees")
         if abs(lat - (LAT0 - D / 2)) > 1e-3: raise ValueError(f"unexpected first latitude {lat}")
     finally: ec.codes_release(h)
-    return a                       # raw: clean() is applied to each patch, which is far quicker than the whole country
+    return a, scale
+
+
+def crop(packed, r, c):
+    """The patch around a square, in real values. Fields stored in 24 bits arrive as three bytes per square, lowest first."""
+    a, (base, unit) = packed; q = a[r - HALF:r + HALF + 1, c - HALF:c + HALF + 1]
+    if q.ndim == 3: q = q.astype("int64") @ np.array([1, 256, 65536])
+    return clean((base + q * unit).astype("float32"))
 
 
 def patch_stats(patch):
@@ -133,7 +147,7 @@ def fetch_piece(path, product, reps, before, after, workers):
     else:
         names, failed, series, patches = list(old["keys"]), old["failed"], old["series"], old["patches"]
         ts = [dt.datetime.fromisoformat(t) for t in old["times"]]
-    todo = np.flatnonzero(failed)
+    todo = np.flatnonzero(failed); errors = []
 
     def one(j):
         try: g = grid(names[j])
@@ -142,16 +156,17 @@ def fetch_piece(path, product, reps, before, after, workers):
         for i, x in enumerate(reps):
             m = (ts[j] - x["t"]).total_seconds() / 60
             if not -before <= m <= after: continue
-            r, c = x["rc"]; q = clean(g[r - HALF:r + HALF + 1, c - HALF:c + HALF + 1].astype("float32"))
+            r, c = x["rc"]; q = crop(g, r, c)
             got.append((i, patch_stats(q), q if PATCH_WINDOW[0] <= m <= PATCH_WINDOW[1] else None))
         return j, got, None
     with cf.ThreadPoolExecutor(workers) as ex:
         for j, got, err in ex.map(one, todo):
-            if err: print("  failed:", err, file=sys.stderr); continue
+            if err: errors.append(err); continue
             failed[j] = False
             for i, v, q in got:
                 series[i, j] = v
                 if q is not None: patches[i] = np.fmax(patches[i], q)
+    if errors: print(f"  {len(errors)} failed, first: {errors[0]}", file=sys.stderr)
     save(path, event_id=ids, begin_utc=np.array([x["t"].isoformat() for x in reps]), size_in=np.array([x["size"] for x in reps], "float32"),
          lat=np.array([x["lat"] for x in reps]), lon=np.array([x["lon"] for x in reps]), window_min=offsets, radii=np.array(RADII),
          times=np.array([t.isoformat() for t in ts], "U26"), keys=np.array(names, "U160"), failed=failed, series=series, patches=patches)
@@ -166,6 +181,7 @@ def main(argv=None):
     p.add_argument("--days", help="text file of storm days to keep, one YYYY-MM-DD per line")
     p.add_argument("--before", type=int, default=120); p.add_argument("--after", type=int, default=90)
     p.add_argument("--workers", type=int, default=6)
+    p.add_argument("--fields", default=",".join(CORE), help="comma-separated, default all ten")
     a = p.parse_args(argv)
     if a.before < -PATCH_WINDOW[0] or a.after < PATCH_WINDOW[1]: p.error("the window must cover 30 minutes before to 10 after")
     reps = read_reports(a.labels, *(dt.datetime.fromisoformat(x) for x in (a.start, a.end)), tuple(map(float, a.box.split(","))))
@@ -176,7 +192,7 @@ def main(argv=None):
     for x in sorted(reps, key=lambda x: (x["t"], x["id"])): days.setdefault(storm_day(x["t"]), []).append(x)
     os.makedirs(a.out, exist_ok=True); began = time.time(); files = missing = broken = 0
     for day, rs in days.items():
-        for product in CORE:
+        for product in a.fields.split(","):
             path = os.path.join(a.out, f"{day}_{product}.npz")
             try: n, bad = fetch_piece(path, product, rs, a.before, a.after, a.workers)
             except Exception as err: broken += 1; print(f"  {day} {product} not saved: {err}", file=sys.stderr); continue
